@@ -1,0 +1,24 @@
+<!-- Factory-owned file: agents must not edit it. Dependencies are added by the factory
+     (its scripts/AddDependency tool) at exact versions; shared settings live in
+     Directory.Build.props. -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <AssemblyName>Trysac.AspnetOutputCachePolicies</AssemblyName>
+    <RootNamespace>Trysac.AspnetOutputCachePolicies</RootNamespace>
+    <PackageId>Trysac.AspnetOutputCachePolicies</PackageId>
+    <Version>0.1.0</Version>
+    <Description>Output cache policies for ASP.NET Core with tag invalidation, per-user safety and variation by query, header and route values</Description>
+    <Authors>Miguel Gomez</Authors>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/Trysac/u509-aspnet-output-cache-policies</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/Trysac/u509-aspnet-output-cache-policies</RepositoryUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <IsPackable>true</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="../README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+
+</Project>
