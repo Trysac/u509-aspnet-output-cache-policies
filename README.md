@@ -1,49 +1,78 @@
 # aspnet-output-cache-policies
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![CI](https://github.com/Trysac/u509-aspnet-output-cache-policies/actions/workflows/ci.yml/badge.svg)](https://github.com/Trysac/u509-aspnet-output-cache-policies/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Output cache policies for ASP.NET Core with tag invalidation, per-user safety and variation by query, header and route values
+Output cache policies for ASP.NET Core with tag invalidation, per-user safety and variation by query, header and route values.
 
-## Problem
-
-Describe in two or three sentences the concrete problem this utility solves, who hits it, and what
-they do today without it. Replace this paragraph when the first real feature lands.
+The built-in output cache leaves the hard decisions to each endpoint: what to vary by, when to refuse, and how to invalidate a group of entries. This library provides named policies with safe defaults and tags built from route values. It runs on top of the built-in output cache middleware and does not store responses itself.
 
 ## Install
 
-NuGet package `Trysac.AspnetOutputCachePolicies`. Until it is published to nuget.org, build it from a release
-tag with `dotnet pack src/Library.csproj`, then reference the package:
+The package is not published to a registry. Install it from the repository (.NET 10):
 
-```xml
-<PackageReference Include="Trysac.AspnetOutputCachePolicies" Version="0.1.0" />
+```bash
+git clone https://github.com/Trysac/u509-aspnet-output-cache-policies
+dotnet add <your project> reference u509-aspnet-output-cache-policies/src/Library.csproj
 ```
 
-Requires .NET 10 or newer. No dependencies outside the base class library.
+The library depends on the package `Microsoft.AspNetCore.OpenApi`, which brings in the ASP.NET Core shared framework. The library does not generate OpenAPI documents.
 
 ## Usage
 
 ```csharp
 using Trysac.AspnetOutputCachePolicies;
 
-// Normalize trims surrounding whitespace and lower-cases the text.
-var name = Text.Normalize("  Hello World "); // "hello world"
-
-// Blank input is rejected explicitly instead of returning an empty string.
-Text.Normalize("   "); // throws BlankInputException ("input is blank")
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddCachePolicies(b => b.Add("products", p => p.WithTags("product:{id}").VaryByQuery("page").ExpireAfter(TimeSpan.FromMinutes(5))));
+var app = builder.Build();
+app.UseOutputCache();
+app.MapGet("/products/{id}", (string id) => $"product {id}").CacheOutput("products");
+app.MapPut("/products/{id}", (string id) => Results.NoContent()).InvalidateOnSuccess("product:{id}");
+app.Run();
 ```
 
-## Documentation
+### Policy options
 
-- [Architecture](docs/ARCHITECTURE.md) and [decisions](docs/decisions/)
-- [Testing](docs/TESTING.md) and [security](docs/SECURITY.md)
-- [Project record](docs/PROJECT.md) and [stack](docs/STACK.md)
-- [Changelog](CHANGELOG.md) and [contributing guide](CONTRIBUTING.md)
+| Call | Effect |
+|---|---|
+| `WithTags("product:{id}")` | Tags the stored response; `{id}` is filled from the route (`/products/7` stores `product:7`). A missing route value throws `InvalidOperationException` (`route value 'sku' was not found`). |
+| `VaryByQuery("page")` | Only `page` varies the entry; other query parameters are ignored. Without it, every query parameter varies the entry. |
+| `VaryByHeader(...)`, `VaryByRouteValue(...)` | Vary the entry by the named headers or route values. |
+| `VaryByUser()` | Caches authenticated requests per user; the user identifier is hashed (SHA-256) inside the key. Authentication must run before `UseOutputCache()`. |
+| `ExpireAfter(duration)` | Entry lifetime. Zero, negative or above 365 days throws `ArgumentOutOfRangeException`. |
+
+Safe defaults: only `GET` and `HEAD` are cached; a response with `Set-Cookie` or a status other than `200` is never stored; a request with an `Authorization` header or an authenticated user is not cached unless the policy calls `VaryByUser()`.
+
+### Invalidation
+
+`ICacheInvalidator.InvalidateAsync("product:7")` evicts every entry with that tag. `InvalidateOnSuccess("product:{id}")` on a minimal API endpoint evicts the resolved tag when the response starts with a 2xx status; any other status leaves the entries in place.
+
+### Errors and limits
+
+- Template length: 256 characters; placeholder name: 64; resolved tag: 512 (longer tags disable caching for that request).
+- Tag templates per policy: 16. Vary names per list: 32, each up to 128 characters.
+- Policies per builder: 256.
+- Invalid arguments throw the standard .NET exceptions `ArgumentOutOfRangeException`, `ArgumentException` and `InvalidOperationException`.
+
+## Why not the built-in `OutputCachePolicyBuilder`
+
+The framework builder requires each endpoint to spell out its vary rules and invalidation, and it offers no tag templates built from route values. This library moves those decisions into named, testable policies.
 
 ## How to verify
 
-Run `make ci` from the repository root. It runs the same gate as the factory and CI, and it must pass before a pull request.
+```bash
+dotnet restore Library.sln --locked-mode
+dotnet test Library.sln
+dotnet run --project scripts/Check --
+```
+
+No test uses the network.
+
+## Security
+
+See [docs/SECURITY.md](docs/SECURITY.md) for the threat model and its limits.
 
 ## License
 
-[MIT](LICENSE) (c) 2026 Miguel Gomez
+MIT. See [LICENSE](LICENSE).
