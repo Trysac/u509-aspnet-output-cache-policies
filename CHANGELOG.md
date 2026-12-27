@@ -9,4 +9,5 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Added named ASP.NET Core output cache policies (`AddCachePolicies`, `CachePolicyBuilder`) with route-value tags, `VaryByQuery`/`VaryByHeader`/`VaryByRouteValue`/`VaryByUser`, `ExpireAfter`, safe defaults, `ICacheInvalidator` and `InvalidateOnSuccess`.
 - Initial project structure from the factory utility template.
